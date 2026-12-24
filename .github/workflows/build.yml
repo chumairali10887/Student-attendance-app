@@ -1,0 +1,24 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Unzip and build
+        run: |
+          unzip -o *.zip -d project
+          cd project/app/src/main/assets
+          mkdir -p lib
+          for u in xlsx/0.18.5/xlsx.full.min.js jspdf/2.5.1/jspdf.umd.min.js; do
+            curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/$u" -o "lib/${u##*/}"
+            sed -i "s#https://cdnjs.cloudflare.com/ajax/libs/$u#lib/${u##*/}#" index.html
+          done
+          cd "$GITHUB_WORKSPACE/project"
+          gradle assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: StudentAttendance-APK, path: project/app/build/outputs/apk/release/app-release.apk }
